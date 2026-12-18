@@ -17,7 +17,7 @@ class Hub {
   }
   on(ev, fn) { this.handlers[ev] = fn; }
   isLocal(req) { const a = req.socket.remoteAddress || ''; return a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1'; }
-  authed(req, url) { return url.searchParams.get('token') === this.code || (this.isLocal(req) && /^chrome-extension:\/\//.test(req.headers.origin || 'chrome-extension://')); }
+  authed(req, url) { return url.searchParams.get('code') === this.code || (this.isLocal(req) && /^chrome-extension:\/\//.test(req.headers.origin || 'chrome-extension://')); }
   addresses() {
     const out = [];
     for (const [name, list] of Object.entries(os.networkInterfaces())) for (const i of list || []) if (i.family === 'IPv4' && !i.internal) out.push({ name, address: i.address });
@@ -46,7 +46,7 @@ class Hub {
     const url = new URL(req.url, 'http://x');
     res.setHeader('Access-Control-Allow-Origin', '*');
     if (url.pathname === '/hello') { res.end(JSON.stringify({ app: 'OpenBot', name: os.hostname(), needsCode: true })); return; }
-    if (url.searchParams.get('token') !== this.code) { res.statusCode = 401; res.end('pairing code required'); return; }
+    if (url.searchParams.get('code') !== this.code) { res.statusCode = 401; res.end('pairing code required'); return; }
     if (url.pathname === '/gguf') return this.serveGguf(url.searchParams.get('model'), req, res);
     if (url.pathname === '/models') {
       res.setHeader('Content-Type', 'application/json');

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><defs><linearGradient id="bgtrue" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#15171D"/><stop offset="1" stop-color="#262A35"/></linearGradient><clipPath id="cltrue"><rect width="1024" height="1024" rx="0"/></clipPath></defs><g clip-path="url(#cltrue)"><rect width="1024" height="1024" fill="url(#bgtrue)"/><g transform="translate(600 120) scale(3)">
+  <g class="bl-body"><g transform="rotate(0 50 50)">
+    <path d="M50 16C74 16 82 22 82 50S74 84 50 84 18 76 18 50 26 16 50 16z" fill="#925CFF" transform="rotate(-36 50 50)"/>
+    <g transform="translate(48 56) scale(1)"><g class="bl-face">
+      <g class="bl-eyes"><line x1="-7" y1="-2.5" x2="-7" y2="4.5" stroke="#fff" stroke-width="6.5" stroke-linecap="round" transform="rotate(-35 -7 1)"/><line x1="7" y1="-5.5" x2="7" y2="1.5" stroke="#fff" stroke-width="6.5" stroke-linecap="round" transform="rotate(-35 7 -2)"/></g>
+      
+    </g></g>
+  </g></g>
+  
+</g><g transform="translate(640 460) scale(4)">
+  <g class="bl-body"><g transform="rotate(10 50 50)">
+    <path d="M50 12C80 12 89 18 89 50S80 89 50 89 11 82 11 50 20 12 50 12z" fill="#00BBA7" transform="rotate(-8 50 50)"/>
+    <g transform="translate(54 54) scale(1)"><g class="bl-face">
+      <g class="bl-eyes"><line x1="-9" y1="-6" x2="-9" y2="6" stroke="#fff" stroke-width="8" stroke-linecap="round" transform="rotate(8 -9 0)"/><line x1="9" y1="-6" x2="9" y2="6" stroke="#fff" stroke-width="8" stroke-linecap="round" transform="rotate(8 9 0)"/></g>
+      
+    </g></g>
+  </g></g>
+  
+</g><g transform="translate(430 640) scale(4.2)">
+  <g class="bl-body"><g transform="rotate(0 50 50)">
+    <path d="M50 10c6 0 10 5 14 11l25 43c8 15 2 26-39 26S3 79 11 64l25-43c4-6 8-11 14-11z" fill="#FF3399"/>
+    <g transform="translate(46 60) scale(1)"><g class="bl-face">
+      <g class="bl-eyes"><ellipse cx="-10" cy="0" rx="5.8" ry="8" fill="#fff" transform="rotate(0 -10 0)"/><ellipse cx="10" cy="0" rx="5.8" ry="8" fill="#fff" transform="rotate(0 10 0)"/></g>
+      
+    </g></g>
+  </g></g>
+  
+</g><g transform="translate(-60 560) scale(4.6)">
+  <g class="bl-body"><g transform="rotate(0 50 50)">
+    <circle cx="50" cy="50" r="42" fill="#FF6600"/>
+    <g transform="translate(42 44) scale(1)"><g class="bl-face">
+      <g class="bl-eyes"><line x1="-10" y1="-7.5" x2="-10" y2="7.5" stroke="#fff" stroke-width="7.5" stroke-linecap="round" transform="rotate(-25 -10 0)"/><line x1="10" y1="-7.5" x2="10" y2="7.5" stroke="#fff" stroke-width="7.5" stroke-linecap="round" transform="rotate(-25 10 0)"/></g>
+      
+    </g></g>
+  </g></g>
+  
+</g><g transform="translate(150 150) scale(5.6)">
+  <g class="bl-body"><g transform="rotate(0 50 50)">
+    <g fill="#1185FE"><circle cx="30" cy="62" r="21"/><circle cx="50" cy="40" r="22"/><circle cx="72" cy="50" r="20"/><circle cx="68" cy="72" r="19"/><circle cx="46" cy="74" r="20"/><circle cx="50" cy="58" r="22"/></g>
+    <g transform="translate(52 52) scale(1)"><g class="bl-face">
+      <g class="bl-eyes"><line x1="-9" y1="-6" x2="-9" y2="6" stroke="#fff" stroke-width="8" stroke-linecap="round" transform="rotate(8 -9 0)"/><line x1="9" y1="-6" x2="9" y2="6" stroke="#fff" stroke-width="8" stroke-linecap="round" transform="rotate(8 9 0)"/></g>
+      
+    </g></g>
+  </g></g>
+  
+</g></g></svg>

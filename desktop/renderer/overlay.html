@@ -1,0 +1,70 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;pointer-events:none}
+.gc{position:absolute;left:0;top:0;will-change:transform;transition:opacity .35s}
+.gc.hidden{opacity:0}
+.gc .g{position:absolute;left:-4px;top:-3px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
+.gc .lbl{position:absolute;left:58px;top:30px;padding:4px 10px;border-radius:999px;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;max-width:300px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+.gc .lbl:empty{display:none}
+.ripple{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:3px solid;animation:rip .55s ease-out forwards}
+@keyframes rip{from{transform:scale(.4);opacity:1}to{transform:scale(3.4);opacity:0}}
+</style></head>
+<body>
+<script src="avatars.js"></script>
+<script>
+OBAvatars.injectCss();
+let bounds = { x: 0, y: 0 };
+const cursors = new Map();
+window.overlay.onInit((d) => { bounds = d.bounds; });
+
+function ensure(m) {
+  let c = cursors.get(m.botId);
+  if (c) return c;
+  const color = (m.avatar && m.avatar.color) || '#8b5cf6';
+  const el = document.createElement('div');
+  el.className = 'gc hidden';
+  el.innerHTML = `<div class="g">${OBAvatars.ghostCursorHtml(m.avatar, 28)}</div><div class="lbl" style="background:${color}"></div>`;
+  el.title = m.name || 'Bot';
+  document.body.appendChild(el);
+  c = { el, x: m.from ? m.from.x : 0, y: m.from ? m.from.y : 0, anim: null, color };
+  cursors.set(m.botId, c);
+  place(c);
+  return c;
+}
+function place(c) { c.el.style.transform = `translate(${c.x - bounds.x}px, ${c.y - bounds.y}px)`; }
+function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+
+window.overlay.onCursor((m) => {
+  if (m.kind === 'hideAll') { for (const c of cursors.values()) c.el.classList.add('hidden'); return; }
+  if (m.kind === 'move') {
+    const c = ensure(m);
+    if (c.el.classList.contains('hidden') && m.from) { c.x = m.from.x; c.y = m.from.y; place(c); }
+    c.el.classList.remove('hidden');
+    c.el.querySelector('.lbl').textContent = m.label || '';
+    const sx = c.x, sy = c.y, t0 = performance.now();
+    // gentle arc so it feels hand-driven, not teleported
+    const mx = (sx + m.to.x) / 2 + (m.to.y - sy) * 0.12, my = (sy + m.to.y) / 2 - (m.to.x - sx) * 0.12;
+    cancelAnimationFrame(c.anim);
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / m.duration), e = ease(t);
+      c.x = (1 - e) * (1 - e) * sx + 2 * (1 - e) * e * mx + e * e * m.to.x;
+      c.y = (1 - e) * (1 - e) * sy + 2 * (1 - e) * e * my + e * e * m.to.y;
+      place(c);
+      if (t < 1) c.anim = requestAnimationFrame(step);
+    };
+    c.anim = requestAnimationFrame(step);
+  } else if (m.kind === 'click') {
+    const c = cursors.get(m.botId); if (!c) return;
+    const r = document.createElement('div');
+    r.className = 'ripple'; r.style.left = (c.x - bounds.x) + 'px'; r.style.top = (c.y - bounds.y) + 'px'; r.style.borderColor = c.color;
+    document.body.appendChild(r); setTimeout(() => r.remove(), 600);
+    c.el.animate([{ transform: c.el.style.transform + ' scale(1)' }, { transform: c.el.style.transform + ' scale(.82)' }, { transform: c.el.style.transform + ' scale(1)' }], { duration: 180 });
+  } else if (m.kind === 'label') {
+    const c = cursors.get(m.botId); if (c) c.el.querySelector('.lbl').textContent = m.label || '';
+  } else if (m.kind === 'hide') {
+    const c = cursors.get(m.botId); if (c) c.el.classList.add('hidden');
+  }
+});
+</script>
+</body></html>
