@@ -96,6 +96,7 @@ final class Bridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegat
         case "stopSpeaking": synth.stopSpeaking(at: .immediate); reply(id, true)
         case "notify": notify(a); reply(id, true)
         case "haptic": UIImpactFeedbackGenerator(style: .light).impactOccurred(); reply(id, true)
+        case "http": http(id, a)
         case "openURL": if let s = a["url"] as? String, let u = URL(string: s) { DispatchQueue.main.async { UIApplication.shared.open(u) } }; reply(id, true)
         default: fail(id, "unknown op \(op)")
         }
@@ -158,6 +159,21 @@ final class Bridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegat
             self.stopFlags.remove(id)
             self.reply(id, true)
         }
+    }
+
+    // ---- web fetch for search / read_page (no CORS limits natively) ----
+    func http(_ id: Int, _ a: [String: Any]) {
+        guard let s = a["url"] as? String, let url = URL(string: s), url.scheme == "https" || url.scheme == "http" else { return fail(id, "bad url") }
+        var req = URLRequest(url: url, timeoutInterval: 20)
+        req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
+        req.setValue("en-GB,en;q=0.9", forHTTPHeaderField: "Accept-Language")
+        URLSession.shared.dataTask(with: req) { data, resp, err in
+            if let err = err { return self.fail(id, err.localizedDescription) }
+            let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let d = data ?? Data()
+            let text = String(data: d.prefix(2_000_000), encoding: .utf8) ?? String(decoding: d.prefix(2_000_000), as: UTF8.self)
+            self.reply(id, ["status": status, "text": text])
+        }.resume()
     }
 
     // ---- speech to text (on-device) ----

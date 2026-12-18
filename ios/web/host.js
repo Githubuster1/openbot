@@ -54,11 +54,43 @@
       };
       OBNative.on('token', tok);
       if (signal) signal.addEventListener('abort', () => native('stop', { gen: id }));
-      native('generate', { prompt, maxTokens: 700 }).then(resolve, reject);
+      native('generate', { prompt, maxTokens: 1200 }).then(resolve, reject);
     });
     void gen; genSeq++;
     return { role: 'assistant', content: text.replace(/<think>[\s\S]*?<\/think>/g, '').trim(), tool_calls: [] };
   }
+
+  // ---------- web search on the phone (works with internet but no PC) ----------
+  const strip = (html) => {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('script,style,noscript,svg,nav,footer,header,form,iframe').forEach((e) => e.remove());
+    const main = doc.querySelector('article,main,[role=main]') || doc.body;
+    return { title: (doc.title || '').trim(), text: ((main && main.innerText) || (main && main.textContent) || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim() };
+  };
+  async function webSearch(q) {
+    const r = await native('http', { url: 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q) });
+    const doc = new DOMParser().parseFromString(r.text || '', 'text/html');
+    let out = [...doc.querySelectorAll('.result')].slice(0, 8).map((el) => {
+      const a = el.querySelector('a.result__a'); if (!a) return null;
+      let href = a.getAttribute('href') || '';
+      const m = href.match(/uddg=([^&]+)/); if (m) href = decodeURIComponent(m[1]);
+      if (href.startsWith('//')) href = 'https:' + href;
+      const sn = el.querySelector('.result__snippet');
+      return { title: a.textContent.trim(), url: href, snippet: sn ? sn.textContent.trim() : '' };
+    }).filter((x) => x && /^https?:/.test(x.url) && !/duckduckgo\.com\/y\.js/.test(x.url));
+    if (!out.length) {
+      const r2 = await native('http', { url: 'https://lite.duckduckgo.com/lite/?q=' + encodeURIComponent(q) });
+      const d2 = new DOMParser().parseFromString(r2.text || '', 'text/html');
+      out = [...d2.querySelectorAll('a.result-link')].slice(0, 8).map((a) => { let h = a.getAttribute('href') || ''; const m = h.match(/uddg=([^&]+)/); if (m) h = decodeURIComponent(m[1]); return { title: a.textContent.trim(), url: h, snippet: '' }; });
+    }
+    return out;
+  }
+  const webTools = [
+    { name: 'web_search', risk: 'low', label: (a) => `Searching “${String(a.query || '').slice(0, 40)}”`, description: 'Search the web. Returns titles, links and snippets. Follow up with read_page on the best results.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+      run: async (a) => { const res = await webSearch(a.query); if (!res.length) return 'No results (search may be blocked on this network). Answer from what you know and say so.'; return res.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n'); } },
+    { name: 'read_page', risk: 'low', label: (a) => `Reading ${String(a.url || '').replace(/^https?:\/\//, '').slice(0, 40)}`, description: 'Read a web page and get its main text.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] },
+      run: async (a) => { const r = await native('http', { url: a.url }); if (r.status >= 400) return `Page returned HTTP ${r.status}.`; const p = strip(r.text || ''); return `${p.title}\n${a.url}\n\n${p.text.slice(0, 5000)}${p.text.length > 5000 ? '\n…(cut)' : ''}`; } },
+  ];
 
   // ---------- offline engine ----------
   function offlineEngine() {
@@ -67,11 +99,14 @@
     const engine = new OBEngine.Engine({
       load: () => LS.get('ob-offline', null), save: (d) => LS.set('ob-offline', d),
       provider: () => ({ chatStream, textTools: true }),
-      defaultSettings: { maxSteps: 6 },
-      hostTools: () => [queueTool],
-      hostPrompt: () => `\nYou are running OFFLINE on ${'iPhone'} with a small on-device model. Keep answers short. You can't use the computer, websites or meetings right now — use queue_for_pc for those.`,
+      defaultSettings: { maxSteps: 10 },
+      hostTools: () => (navigator.onLine ? webTools.concat([queueTool]) : [queueTool]),
+      hostPrompt: (bot) => navigator.onLine
+        ? `\nYou are running on ${'iPhone'} with an on-device model and the internet (the PC is not connected). For anything factual, current or that you're not sure about, use web_search, then read_page on the 1-3 best results, and answer properly with the key details and the source links. Be thorough and genuinely helpful, not lazy: give a complete answer, not a one-liner. You can't use the computer or meetings right now — use queue_for_pc for those.`
+        : `\nYou are running fully OFFLINE on ${'iPhone'} (no internet, no PC). Answer from your own knowledge as fully and helpfully as you can, and say when something might be out of date. You can't search the web, use the computer or meetings right now — use queue_for_pc for jobs that need them.`,
       hostInfo: () => ({ label: 'On iPhone', status: 'busy', detail: 'Offline mode: on-device model. PC jobs are queued.', computers: [] }),
     });
+    if ((engine.data.settings.maxSteps || 0) < 10) engine.data.settings.maxSteps = 10; // older installs saved 6
     engine.on('*', (ev, p) => fire(ev, p));
     engine.on('notify', (x) => native('notify', { title: x.bot ? x.bot.name : 'OpenBot', body: x.text }).catch(() => { }));
     return { call: (m, a) => engine.call(m, a || {}), on };
@@ -113,7 +148,7 @@
     openExternal: (url) => native('openURL', { url }),
     notify: (x) => native('notify', { title: x.bot ? x.bot.name : 'OpenBot', body: x.text }).catch(() => { }),
     banner: () => window.OBHost.mode === 'pc' ? `<div class="offline-banner" style="background:var(--accent-soft);color:var(--accent)">🖥️ Connected to your PC — bots can use your computer.</div>`
-      : `<div class="offline-banner">✈️ Offline — bots run on this iPhone${LS.get('ob-model', null) ? '' : ' (download a model in Settings)'}. ${LS.get('ob-queue', []).length ? LS.get('ob-queue', []).length + ' PC job(s) queued.' : ''}</div>`,
+      : `<div class="offline-banner">${navigator.onLine ? '🌐 No PC — bots run on this iPhone and can search the web' : '✈️ Offline — bots run on this iPhone'}${LS.get('ob-model', null) ? '' : ' (download a model in Settings)'}. ${LS.get('ob-queue', []).length ? LS.get('ob-queue', []).length + ' PC job(s) queued.' : ''}</div>`,
     voice: {
       async listen(onP) { const off = (v) => onP && onP(v.text); OBNative.on('partial', off); const t = await native('listen'); (nl.partial || []).splice((nl.partial || []).indexOf(off), 1); return t; },
       stopListening() { native('stopListening').catch(() => { }); },
