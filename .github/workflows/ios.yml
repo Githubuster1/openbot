@@ -3,8 +3,6 @@ name: iOS IPA
 on:
   push: { paths: ["ios/**", "shared/**", ".github/workflows/ios.yml"] }
   workflow_dispatch:
-env:
-  LLAMA_TAG: b13467
 jobs:
   ipa:
     runs-on: macos-15
@@ -19,9 +17,13 @@ jobs:
           bash sync.sh
       - name: Get llama.cpp (XCFramework + Swift wrapper)
         working-directory: ios
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p Frameworks
-          curl -fsSL -o llama.zip "https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_TAG}/llama-${LLAMA_TAG}-xcframework.zip"
+          LLAMA_TAG=$(gh release list --repo ggml-org/llama.cpp --limit 15 --json tagName -q '.[].tagName' | while read t; do if gh release view "$t" --repo ggml-org/llama.cpp --json assets -q '.assets[].name' | grep -q 'xcframework.zip'; then echo "$t"; break; fi; done)
+          echo "Using llama.cpp $LLAMA_TAG"
+          gh release download "$LLAMA_TAG" --repo ggml-org/llama.cpp --pattern '*xcframework.zip' -O llama.zip
           unzip -q llama.zip -d llama-x
           XC=$(find llama-x -name "llama.xcframework" -maxdepth 4 | head -1)
           mv "$XC" Frameworks/llama.xcframework
