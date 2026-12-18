@@ -1,0 +1,37 @@
+{
+  "name": "openbot",
+  "productName": "OpenBot",
+  "version": "1.0.0",
+  "description": "Open-source, offline AI teammates that use your computer, Chrome and Google Meet. Runs on local models via Ollama.",
+  "main": "main.js",
+  "license": "MIT",
+  "author": "Daniel Gombos",
+  "homepage": "https://github.com/Githubuster1/openbot",
+  "repository": "github:Githubuster1/openbot",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.7.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "dev.openbot.hub",
+    "productName": "OpenBot",
+    "publish": null,
+    "files": ["main.js", "preload.js", "overlay-preload.js", "lib/**", "shared/**", "renderer/**", "assets/**", "node_modules/**"],
+    "extraResources": [{ "from": "helpers", "to": "helpers" }],
+    "asarUnpack": ["node_modules/@huggingface/transformers/dist/*.wasm"],
+    "win": { "target": [{ "target": "zip", "arch": ["x64"] }, { "target": "nsis", "arch": ["x64"] }], "icon": "assets/icon.ico", "signAndEditExecutable": false },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "OpenBot-Setup-${version}.${ext}" },
+    "linux": { "target": ["AppImage", "deb"], "icon": "assets/icon.png", "category": "Utility", "maintainer": "Daniel Gombos", "synopsis": "Offline AI teammates for your computer",
+      "desktop": { "entry": { "StartupWMClass": "OpenBot" } } },
+    "deb": { "depends": ["xdotool", "wmctrl", "python3-gi", "gir1.2-atspi-2.0", "libnotify4", "libxtst6", "libnss3"] }
+  }
+}

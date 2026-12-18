@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "OpenBot",
+  "version": "1.0.0",
+  "description": "Your OpenBot teammates in Chrome: they browse, click with their own cursor, and join Google Meet calls. Works with local models.",
+  "icons": { "16": "assets/icon-16.png", "32": "assets/icon-32.png", "48": "assets/icon-48.png", "128": "assets/icon-128.png" },
+  "action": { "default_title": "OpenBot" },
+  "side_panel": { "default_path": "ui/index.html" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["tabs", "scripting", "sidePanel", "storage", "alarms", "notifications"],
+  "host_permissions": ["<all_urls>"],
+  "content_scripts": [
+    { "matches": ["https://meet.google.com/*"], "js": ["ui/avatars.js", "meet-cam.js"], "world": "MAIN", "run_at": "document_start" },
+    { "matches": ["https://meet.google.com/*"], "js": ["meet.js"], "run_at": "document_idle" }
+  ]
+}

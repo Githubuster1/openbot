@@ -1,0 +1,9 @@
+node_modules/
+desktop/dist/
+desktop/shared/
+ios/build/
+ios/Frameworks/
+ios/OpenBot.xcodeproj/
+ios/Sources/LibLlama.swift
+*.png
+*.ico

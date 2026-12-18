@@ -1,0 +1,45 @@
+# Builds an unsigned OpenBot.ipa on GitHub's Macs. Download it from the run's "Artifacts" and install with Sideloadly / AltStore.
+name: iOS IPA
+on:
+  push: { paths: ["ios/**", "shared/**", ".github/workflows/ios.yml"] }
+  workflow_dispatch:
+env:
+  LLAMA_TAG: b13467
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: brew install xcodegen librsvg
+      - name: Icons + sync shared UI into the app
+        run: |
+          mkdir -p ios/Assets.xcassets/AppIcon.appiconset
+          rsvg-convert -w 1024 -h 1024 -b '#15171D' assets/icon-ios.svg -o ios/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+          bash sync.sh
+      - name: Get llama.cpp (XCFramework + Swift wrapper)
+        working-directory: ios
+        run: |
+          mkdir -p Frameworks
+          curl -fsSL -o llama.zip "https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_TAG}/llama-${LLAMA_TAG}-xcframework.zip"
+          unzip -q llama.zip -d llama-x
+          XC=$(find llama-x -name "llama.xcframework" -maxdepth 4 | head -1)
+          mv "$XC" Frameworks/llama.xcframework
+          curl -fsSL -o Sources/LibLlama.swift "https://raw.githubusercontent.com/ggml-org/llama.cpp/${LLAMA_TAG}/examples/llama.swiftui/llama.cpp.swift/LibLlama.swift"
+          sed -i '' 's/ctx_params.n_ctx = 2048/ctx_params.n_ctx = 8192/' Sources/LibLlama.swift
+          sed -i '' 's/^\( *\)print(String(cString: token_to_piece/\1\/\/ print(String(cString: token_to_piece/' Sources/LibLlama.swift
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build
+        working-directory: ios
+        run: |
+          xcodebuild -project OpenBot.xcodeproj -scheme OpenBot -configuration Release -sdk iphoneos \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -60
+      - name: Package IPA
+        working-directory: ios
+        run: |
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/OpenBot.app Payload/
+          zip -qry OpenBot.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: OpenBot-ipa, path: ios/OpenBot.ipa }
