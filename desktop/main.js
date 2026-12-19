@@ -29,12 +29,10 @@ const newCode = () => Array.from(crypto.randomBytes(6)).map((b) => 'ABCDEFGHJKLM
 
 // desktopCapturer screenshot (Linux; Windows uses the helper so ghost cursors stay out of the picture)
 async function capture(max) {
-  log('capture start');
   const d = screen.getPrimaryDisplay();
   const physW = Math.round(d.size.width * d.scaleFactor), physH = Math.round(d.size.height * d.scaleFactor);
   const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: physW, height: physH } });
   const src = sources.find((s) => String(s.display_id) === String(d.id)) || sources[0];
-  log('capture got ' + sources.length);
   if (!src) throw new Error('Screen capture is not available');
   let img = src.thumbnail;
   const sz = img.getSize();
@@ -157,13 +155,14 @@ function createTray() {
 app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'notifications', 'clipboard-sanitized-write'].includes(perm)));
   cursors = new Cursors(__dirname);
-  if (!process.env.OB_NO_OVERLAY) cursors.init();
+  cursors.init();
   computers.set('local', new LocalComputer(HELPERS, log, capture));
 
   const hubShim = { ext: (...a) => hub.ext(...a), extConnected: () => !!(hub && hub.extConnected()) };
   engine = new Engine({
     load, save,
     defaultSettings: { userName: (os.userInfo().username || 'You').replace(/^./, (c) => c.toUpperCase()), restoreCursor: true, cursorSpeed: 1, meetAnnounce: true, hubPort: 47821 },
+    provider: () => (process.platform === 'linux' ? { options: { num_thread: Math.max(2, os.cpus().length - 2) } } : {}),
     hostTools: (bot) => tools.forBot(bot),
     hostPrompt: (bot) => tools.prompt(bot),
     hostInfo, extraCall,

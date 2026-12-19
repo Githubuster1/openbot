@@ -200,3 +200,9 @@ html.dark .toast{background:rgba(30,32,38,.9)}
   .side-scroll .row{padding:10px}
   .hide-narrow{display:none!important}
 }
+
+/* performance: only live avatars animate */
+.msg .bl-avatar *,.toast .bl-avatar *,.opts .bl-avatar *,.checks .bl-avatar *,.mentions .bl-avatar *{animation:none!important}
+.side .bl-avatar[data-state=idle] *,.side .bl-avatar[data-state=done] *{animation:none!important}
+html.paused *,html.paused *::before,html.paused *::after{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){.bl-avatar *{animation:none!important}}
