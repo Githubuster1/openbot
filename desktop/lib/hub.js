@@ -56,7 +56,11 @@ class Hub {
   }
 
   // Ollama keeps models as GGUF blobs; the phone can download one for offline use.
-  ollamaDir() { return process.env.OLLAMA_MODELS || path.join(os.homedir(), '.ollama', 'models'); }
+  // Ollama stores models in ~/.ollama/models, or (Linux system install) /usr/share/ollama/.ollama/models
+  ollamaDir() {
+    const c = [process.env.OLLAMA_MODELS, path.join(os.homedir(), '.ollama', 'models'), '/usr/share/ollama/.ollama/models', '/var/lib/ollama/.ollama/models'].filter(Boolean);
+    return c.find((d) => { try { return fs.readdirSync(path.join(d, 'manifests')).length > 0; } catch (e) { return false; } }) || c[1];
+  }
   ollamaModels() {
     const base = path.join(this.ollamaDir(), 'manifests', 'registry.ollama.ai', 'library');
     const out = [];
