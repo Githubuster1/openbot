@@ -61,6 +61,7 @@ function send(ev, data) {
 
 async function extraCall(method, a) {
   switch (method) {
+    case 'startOllama': return ensureOllama(false);
     case 'openExternal': if (/^https?:\/\//.test(a.url)) shell.openExternal(a.url); return true;
     case 'regenCode': engine.settings.pairCode = newCode(); engine.save(); hub.code = engine.settings.pairCode; hostChanged(); return engine.settings.pairCode;
     case 'log': return logLines.slice(-200).join('\n');
@@ -84,6 +85,46 @@ function speakNative(text) {
     };
     next();
   });
+}
+
+// ---------- Ollama: make sure the local model server is running ----------
+function ollamaUp(url) {
+  return fetch(String(url || 'http://127.0.0.1:11434').replace(/\/$/, '') + '/api/tags', { signal: AbortSignal.timeout(2500) }).then((r) => r.ok, () => false);
+}
+function which(cmd) {
+  try { return require('child_process').execFileSync(process.platform === 'win32' ? 'where' : 'which', [cmd], { encoding: 'utf8', windowsHide: true }).split(/\r?\n/)[0].trim(); } catch (e) { return ''; }
+}
+function detached(cmd, args) {
+  try { const p = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }); p.on('error', () => { }); p.unref(); return true; } catch (e) { return false; }
+}
+let ollamaStarting = null;
+async function ensureOllama(quiet) {
+  const url = engine && engine.settings.ollamaUrl;
+  if (!/127\.0\.0\.1|localhost/.test(url || 'localhost')) return true; // remote Ollama: not ours to start
+  if (await ollamaUp(url)) return true;
+  if (ollamaStarting) return ollamaStarting;
+  ollamaStarting = (async () => {
+    let started = false;
+    if (process.platform === 'win32') {
+      const app = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Ollama', 'ollama app.exe');
+      if (fs.existsSync(app)) started = detached(app, []);
+      else { const bin = which('ollama'); if (bin) started = detached(bin, ['serve']); }
+    } else if (process.platform === 'linux') {
+      // installed with ollama.com/install.sh → a systemd service (may show a password prompt the first time)
+      const svc = await new Promise((res) => require('child_process').execFile('systemctl', ['start', 'ollama'], { timeout: 60000 }, (err) => res(!err)));
+      started = svc;
+      if (!svc) { const bin = which('ollama'); if (bin) started = detached(bin, ['serve']); }
+    } else { const bin = which('ollama'); if (bin) started = detached(bin, ['serve']); }
+    if (!started) {
+      if (!quiet) send('toast', { text: 'Ollama isn\'t installed. Get it from ollama.com, then reopen OpenBot.' });
+      log('ollama: not installed'); return false;
+    }
+    log('ollama: starting…');
+    for (let i = 0; i < 30; i++) { await new Promise((r) => setTimeout(r, 1000)); if (await ollamaUp(url)) { log('ollama: up'); send('toast', { text: '🦙 Ollama started.' }); return true; } }
+    if (!quiet) send('toast', { text: 'Ollama didn\'t start. Open a terminal and run: ollama serve' });
+    return false;
+  })();
+  try { return await ollamaStarting; } finally { ollamaStarting = null; }
 }
 
 // Windows Sandbox: a throwaway computer for a bot. Needs Windows 10/11 Pro with "Windows Sandbox" turned on.
@@ -168,6 +209,7 @@ app.whenReady().then(() => {
     hostInfo, extraCall,
     onStopAll: () => { cursors.hideAll(); hub && hub.extEvent('stopAll', {}); },
     onRunEnd: (bot) => cursors.idle(bot, 4000),
+    beforeRun: () => ensureOllama(false),
   });
   if (!engine.settings.pairCode) { engine.settings.pairCode = newCode(); engine.save(); }
   tools = makeTools({ engine, computers, cursors, hub: hubShim });
@@ -191,6 +233,8 @@ app.whenReady().then(() => {
   globalShortcut.register('CommandOrControl+Alt+X', () => { engine.stopAll(); send('toast', { text: '⏹ All bots stopped.' }); });
 
   if (!process.env.OB_NO_WINDOW) createWindow();
+  setTimeout(() => ensureOllama(false), 1500);
+  setInterval(() => { if (engine.runs.size === 0) ensureOllama(true); }, 5 * 60e3);
   if (!process.env.OB_NO_TRAY) createTray();
   if (process.platform === 'win32') computers.get('local').backend.start().catch((e) => log('helper: ' + e.message));
 });

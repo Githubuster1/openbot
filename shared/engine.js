@@ -407,6 +407,7 @@ ${mem}`;
       }
       const ac = new AbortController();
       this.runs.set(botId, ac);
+      if (this.o.beforeRun) { try { await this.o.beforeRun(bot); } catch (e) { } }
       const reply = this.addMessage(threadId, { author: bot.id, text: '', streaming: true, tools: [] });
       reply._depth = depth || 0; reply._chain = chain;
       this.setState(bot, 'thinking', 'Thinking…');
