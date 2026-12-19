@@ -11,10 +11,18 @@ class Cursors {
   }
 
   init() {
-    this.rebuild();
-    screen.on('display-added', () => this.rebuild());
-    screen.on('display-removed', () => this.rebuild());
-    screen.on('display-metrics-changed', () => this.rebuild());
+    // Overlays are created on first use and hidden whenever no bot cursor is on screen:
+    // a full-screen transparent always-on-top window makes X11 compositors redraw everything (input lag).
+    this.visible = new Set();
+    const rb = () => { if (this.wins.length) this.rebuild(); };
+    screen.on('display-added', rb);
+    screen.on('display-removed', rb);
+    screen.on('display-metrics-changed', rb);
+  }
+  ensure() { if (!this.wins.length) this.rebuild(); }
+  hideWindowsSoon() {
+    clearTimeout(this._hw);
+    this._hw = setTimeout(() => { if (!this.visible.size) for (const w of this.wins) if (!w.isDestroyed() && w.isVisible()) w.hide(); }, 500);
   }
 
   rebuild() {
@@ -25,13 +33,13 @@ class Cursors {
         transparent: true, frame: false, alwaysOnTop: true, skipTaskbar: true, focusable: false,
         resizable: false, movable: false, hasShadow: false, show: false, enableLargerThanScreen: true,
         backgroundColor: '#00000000',
-        webPreferences: { preload: path.join(this.rootDir, 'overlay-preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+        webPreferences: { preload: path.join(this.rootDir, 'overlay-preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: true },
       });
       w.setIgnoreMouseEvents(true);
       w.setAlwaysOnTop(true, 'screen-saver');
       try { w.setContentProtection(true); } catch (e) { } // keep ghost cursors out of the bots' own screenshots
       w.loadFile(path.join(this.rootDir, 'renderer', 'overlay.html'));
-      w.webContents.once('did-finish-load', () => w.webContents.send('overlay:init', { bounds: d.bounds }));
+      w._ready = new Promise((res) => w.webContents.once('did-finish-load', () => { w.webContents.send('overlay:init', { bounds: d.bounds }); res(); }));
       w._bounds = d.bounds;
       return w;
     });
@@ -43,13 +51,16 @@ class Cursors {
     return { x: x / sf, y: y / sf };
   }
 
-  showAll() { for (const w of this.wins) if (!w.isDestroyed() && !w.isVisible()) w.showInactive(); }
+  showAll() { clearTimeout(this._hw); for (const w of this.wins) if (!w.isDestroyed() && !w.isVisible()) w.showInactive(); }
 
   send(msg) { for (const w of this.wins) if (!w.isDestroyed()) w.webContents.send('overlay:cursor', msg); }
 
   // Glide bot's cursor to a physical-pixel target. Resolves when the animation lands.
   async glide(bot, physX, physY, opts = {}) {
+    this.ensure();
     if (!this.wins.length) return;
+    await Promise.all(this.wins.map((w) => w._ready));
+    this.visible.add(bot.id);
     this.showAll();
     const to = this.toDip(physX, physY);
     let from = this.pos.get(bot.id);
@@ -72,9 +83,9 @@ class Cursors {
   // Hide a bot's cursor after it's been idle for a while.
   idle(bot, ms = 5000) {
     clearTimeout(this.hideTimers.get(bot.id));
-    this.hideTimers.set(bot.id, setTimeout(() => { this.send({ kind: 'hide', botId: bot.id }); this.pos.delete(bot.id); }, ms));
+    this.hideTimers.set(bot.id, setTimeout(() => { this.send({ kind: 'hide', botId: bot.id }); this.pos.delete(bot.id); this.visible.delete(bot.id); this.hideWindowsSoon(); }, ms));
   }
-  hideAll() { this.send({ kind: 'hideAll' }); this.pos.clear(); }
+  hideAll() { this.send({ kind: 'hideAll' }); this.pos.clear(); this.visible.clear(); this.hideWindowsSoon(); }
 }
 
 module.exports = { Cursors };

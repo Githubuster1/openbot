@@ -631,6 +631,8 @@
     if (e.key === 'Escape') { const s = document.querySelector('.scrim'); if (s) s.remove(); }
     if ((e.ctrlKey || e.metaKey) && e.key === 'n') { e.preventDefault(); botModal(); }
   });
+  const pauseIfHidden = () => document.documentElement.classList.toggle('paused', document.hidden);
+  document.addEventListener('visibilitychange', pauseIfHidden); pauseIfHidden();
   let lastNarrow = isNarrow();
   window.addEventListener('resize', () => { if (isNarrow() !== lastNarrow) { lastNarrow = isNarrow(); renderAll(); } });
   setInterval(sideSoon, 60000);
